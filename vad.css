@@ -1,0 +1,69 @@
+/* إعداد عام */
+* {
+  box-sizing: border-box;
+  font-family: "Alexandria", sans-serif;
+  direction: rtl;
+}
+
+body {
+  margin: 0;
+  background-color: #f9f9f9;
+  color: #222;
+}
+
+/* ترويسة الصفحة */
+.page-header {
+  background-color: #004d2c;
+  color: white;
+  text-align: center;
+  padding: 1rem 0;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+}
+
+.page-header h1 {
+  margin: 0;
+  font-size: 1.8rem;
+}
+
+/* تنسيق الجدول */
+.content {
+  width: 100%;
+  overflow-x: auto;
+  padding: 2rem 1rem;
+}
+
+.vad-table {
+  width: 100%;
+  border-collapse: collapse;
+  background-color: #fff;
+  box-shadow: 0 0 10px rgba(0,0,0,0.1);
+}
+
+.vad-table thead {
+  background-color: goldenrod;
+  color: white;
+}
+
+.vad-table th, .vad-table td {
+  padding: 0.8rem;
+  text-align: center;
+  border: 1px solid #ddd;
+  font-size: 1rem;
+}
+
+.vad-table tbody tr:nth-child(even) {
+  background-color: #f4f4f4;
+}
+
+.vad-table tbody tr:hover {
+  background-color: #fff8e1;
+  transition: 0.3s;
+}
+
+/* استجابة للموبايل */
+@media (max-width: 768px) {
+  .vad-table th, .vad-table td {
+    font-size: 0.9rem;
+    padding: 0.5rem;
+  }
+}
