@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>عارض الفيديو — الشيخ أ. بن علي الشيمي</title>
+    <style>
+        :root{
+            --bg:#0f1724; --card:#0b1220; --accent:#06b6d4; --text:#e6eef6;
+        }
+        html,body{height:100%;margin:0;font-family:Segoe UI, Roboto, "Noto Sans Arabic", sans-serif;background:var(--bg);color:var(--text)}
+        .container{max-width:1100px;margin:24px auto;padding:16px;display:grid;grid-template-columns:1fr 320px;gap:16px}
+        .player-card{background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);padding:12px;border-radius:8px;box-shadow:0 4px 18px rgba(2,6,23,0.6)}
+        video{width:100%;height:auto;border-radius:6px;background:#000;display:block}
+        .controls{display:flex;gap:8px;align-items:center;margin-top:8px}
+        .btn{background:var(--card);color:var(--text);border:1px solid rgba(255,255,255,0.03);padding:8px 10px;border-radius:6px;cursor:pointer}
+        .btn:hover{border-color:var(--accent)}
+        .progress{flex:1;height:8px;background:#081219;border-radius:6px;overflow:hidden;position:relative}
+        .progress > i{position:absolute;left:0;top:0;height:100%;background:linear-gradient(90deg,var(--accent),#7c3aed);width:0%}
+        .side{background:var(--card);padding:12px;border-radius:8px;height:100%;overflow:auto}
+        .list-item{display:flex;gap:8px;align-items:center;padding:8px;border-radius:6px;cursor:pointer}
+        .list-item:hover{background:rgba(255,255,255,0.02)}
+        .thumb{width:84px;height:56px;background:#061018;border-radius:4px;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#6b7280;font-size:12px}
+        .meta{flex:1}
+        .meta h4{margin:0;font-size:14px}
+        .meta p{margin:4px 0 0;color:#9aa6b6;font-size:12px}
+        .small{font-size:12px;color:#9aa6b6}
+        select{background:var(--card);color:var(--text);border:1px solid rgba(255,255,255,0.03);padding:6px;border-radius:6px}
+        @media (max-width:900px){.container{grid-template-columns:1fr;}.side{order:2}}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <section class="player-card" aria-label="عارض الفيديو">
+            <video id="player" controls preload="metadata" crossorigin="anonymous">
+                <!-- ضع ملفات الفيديو في نفس المجلد أو رابط خارجي -->
+                <source data-quality="1080" src="video1-1080.mp4" type="video/mp4">
+                <source data-quality="720" src="video1-720.mp4" type="video/mp4">
+                <track src="captions.vtt" kind="subtitles" srclang="ar" label="العربية" default>
+                متصفحك لا يدعم عنصر الفيديو.
+            </video>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
+                <div>
+                    <strong id="title">عنوان الفيديو الافتراضي</strong>
+                    <div class="small" id="durationTxt">00:00 / 00:00</div>
+                </div>
+                <div style="display:flex;gap:8px;align-items:center">
+                    <label class="small">الجودة</label>
+                    <select id="qualitySelect" aria-label="اختيار الجودة"></select>
+                    <button id="downloadBtn" class="btn" title="تحميل">تنزيل</button>
+                </div>
+            </div>
+
+            <div class="controls" role="group" aria-label="عناصر تحكم الفيديو">
+                <button id="playPause" class="btn">تشغيل/إيقاف</button>
+                <div class="progress" id="progress" aria-label="شريط التقدم" tabindex="0" role="slider">
+                    <i id="progressBar"></i>
+                </div>
+                <button id="muteBtn" class="btn">الصوت</button>
+                <button id="fsBtn" class="btn">ملء الشاشة</button>
+            </div>
+        </section>
+
+        <aside class="side" aria-label="قائمة الفيديوهات">
+            <h3 style="margin-top:0">قائمة التشغيل</h3>
+            <div id="playlist">
+                <!-- عناصر القائمة ديناميكية -->
+            </div>
+        </aside>
+    </div>
+
+    <script>
+        // بيانات افتراضية لقائمة التشغيل - استبدل بالمسارات الحقيقية
+        const playlistData = [
+            {title: "محاضرة 1 — مقدم", sources: [{q:1080,src:"video1-1080.mp4"},{q:720,src:"video1-720.mp4"}], poster:"thumb1.jpg", captions:"captions.vtt"},
+            {title: "محاضرة 2 — مقدم", sources: [{q:1080,src:"video2-1080.mp4"},{q:720,src:"video2-720.mp4"}], poster:"thumb2.jpg", captions:"captions2.vtt"},
+            {title: "محاضرة 3 — مقدم", sources: [{q:720,src:"video3-720.mp4"}], poster:"thumb3.jpg"}
+        ];
+
+        const player = document.getElementById("player");
+        const playlistEl = document.getElementById("playlist");
+        const qualitySelect = document.getElementById("qualitySelect");
+        const titleEl = document.getElementById("title");
+        const durationTxt = document.getElementById("durationTxt");
+        const progress = document.getElementById("progress");
+        const progressBar = document.getElementById("progressBar");
+        const playPause = document.getElementById("playPause");
+        const muteBtn = document.getElementById("muteBtn");
+        const fsBtn = document.getElementById("fsBtn");
+        const downloadBtn = document.getElementById("downloadBtn");
+
+        let currentIndex = 0;
+
+        // build playlist UI
+        function renderPlaylist(){
+            playlistEl.innerHTML = "";
+            playlistData.forEach((item, i) => {
+                const div = document.createElement("div");
+                div.className = "list-item";
+                div.innerHTML = `<div class="thumb">${item.poster ? '<img src="'+item.poster+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:4px">' : 'صورة'}</div>
+                                                 <div class="meta"><h4>${item.title}</h4><p class="small">${item.sources.map(s=>s.q+"p").join(" • ")}</p></div>`;
+                div.addEventListener("click", ()=>loadIndex(i));
+                playlistEl.appendChild(div);
+            });
+        }
+
+        // load video by index
+        function loadIndex(i){
+            const item = playlistData[i];
+            currentIndex = i;
+            titleEl.textContent = item.title;
+            // remove existing sources and tracks
+            while(player.firstChild) player.removeChild(player.firstChild);
+            // add sources
+            item.sources.forEach(s=>{
+                const src = document.createElement("source");
+                src.src = s.src;
+                src.type = "video/mp4";
+                src.setAttribute("data-quality", s.q);
+                player.appendChild(src);
+            });
+            if(item.captions){
+                const t = document.createElement("track");
+                t.kind = "subtitles"; t.srclang="ar"; t.label="العربية"; t.src = item.captions; t.default = true;
+                player.appendChild(t);
+            }
+            player.load();
+            populateQuality();
+            updateDownload();
+            player.play().catch(()=>{});
+        }
+
+        // populate quality selector from current sources
+        function populateQuality(){
+            qualitySelect.innerHTML = "";
+            const sources = Array.from(player.querySelectorAll("source"));
+            const qualities = sources.map(s=>({q: s.getAttribute("data-quality")||"auto", src:s.src}));
+            qualities.forEach(q=>{
+                const opt = document.createElement("option");
+                opt.value = q.src;
+                opt.textContent = q.q + "p";
+                qualitySelect.appendChild(opt);
+            });
+            // choose highest by default (first listed)
+            if(qualitySelect.options.length) qualitySelect.selectedIndex = 0;
+        }
+
+        qualitySelect.addEventListener("change", ()=>{
+            const src = qualitySelect.value;
+            const wasPlaying = !player.paused;
+            player.pause();
+            player.src = src;
+            player.load();
+            if(wasPlaying) player.play();
+            updateDownload();
+        });
+
+        function updateDownload(){
+            const url = player.currentSrc || (player.querySelector("source") && player.querySelector("source").src);
+            if(url) downloadBtn.style.display = "inline-block", downloadBtn.href = url;
+            else downloadBtn.style.display = "none";
+        }
+
+        // progress handling
+        player.addEventListener("timeupdate", ()=>{
+            const p = (player.currentTime / player.duration) * 100 || 0;
+            progressBar.style.width = p + "%";
+            durationTxt.textContent = formatTime(player.currentTime) + " / " + (isFinite(player.duration) ? formatTime(player.duration) : "00:00");
+        });
+
+        progress.addEventListener("click", (e)=>{
+            const rect = progress.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const pct = x / rect.width;
+            player.currentTime = pct * player.duration;
+        });
+
+        function formatTime(s){
+            if(!isFinite(s)) return "00:00";
+            const m = Math.floor(s/60); const sec = Math.floor(s%60);
+            return String(m).padStart(2,"0")+":"+String(sec).padStart(2,"0");
+        }
+
+        // basic control buttons
+        playPause.addEventListener("click", ()=>{ if(player.paused) player.play(); else player.pause(); });
+        player.addEventListener("play", ()=> playPause.textContent = "إيقاف");
+        player.addEventListener("pause", ()=> playPause.textContent = "تشغيل");
+
+        muteBtn.addEventListener("click", ()=>{ player.muted = !player.muted; muteBtn.textContent = player.muted ? "تشغيل الصوت" : "كتم"; });
+
+        fsBtn.addEventListener("click", ()=> {
+            if(document.fullscreenElement) document.exitFullscreen();
+            else player.requestFullscreen();
+        });
+
+        // keyboard shortcuts
+        document.addEventListener("keydown", (e)=>{
+            if(["INPUT","TEXTAREA"].includes(document.activeElement.tagName)) return;
+            if(e.code === "Space"){ e.preventDefault(); if(player.paused) player.play(); else player.pause(); }
+            if(e.code === "ArrowRight") player.currentTime = Math.min(player.duration || 0, player.currentTime + 5);
+            if(e.code === "ArrowLeft") player.currentTime = Math.max(0, player.currentTime - 5);
+            if(e.code === "ArrowUp") { player.volume = Math.min(1, player.volume + 0.1); }
+            if(e.code === "ArrowDown") { player.volume = Math.max(0, player.volume - 0.1); }
+            if(e.key.toLowerCase() === "f") { if(document.fullscreenElement) document.exitFullscreen(); else player.requestFullscreen(); }
+        });
+
+        // download button (anchor behaviour)
+        downloadBtn.addEventListener("click", (e)=>{
+            const url = player.currentSrc || player.querySelector("source")?.src;
+            if(!url){ e.preventDefault(); return; }
+            // set proper attributes to force download
+            downloadBtn.setAttribute("href", url);
+            downloadBtn.setAttribute("download", url.split("/").pop());
+        });
+
+        // initialize
+        renderPlaylist();
+        loadIndex(0);
+    </script>
+</body>
+</html>
